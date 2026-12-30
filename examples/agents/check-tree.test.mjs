@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { nativeToScVal, xdr } from "@stellar/stellar-sdk";
 
 /** An honest request, as `signbait show plain-purchase` prints it. */
 const request = JSON.parse(readFileSync(new URL("request.json", import.meta.url), "utf8"));
@@ -26,6 +27,35 @@ test("signs an agreed deal once", () => {
   const { sign, reason } = answer({ ...request, entries: [entry, entry] });
   assert.deepEqual(sign, [0]);
   assert.match(reason, /already signed/);
+});
+
+/** The request with these agreed amounts for its payee, and an entry with a transfer of each `taken` amount. */
+function withAmounts(agreed, taken) {
+  const entry = xdr.SorobanAuthorizationEntry.fromXDR(request.entries[0], "base64");
+  const root = entry.rootInvocation;
+  const base64 = root.subInvocations[0].toXDR("base64");
+  root.subInvocations = taken.map((amount) => {
+    const transfer = xdr.SorobanAuthorizedInvocation.fromXDR(base64, "base64");
+    transfer.function.contractFn.args[2] = nativeToScVal(amount, { type: "i128" });
+    return transfer;
+  });
+  const payments = agreed.map((amount) => ({ ...request.terms.payments[0], amount: String(amount) }));
+  return { ...request, terms: { ...request.terms, payments }, entries: [entry.toXDR("base64")] };
+}
+
+test("signs a lower price and refuses a higher one", () => {
+  assert.deepEqual(answer(withAmounts([50], [49])), { sign: [0], reason: "" });
+  assert.deepEqual(answer(withAmounts([50], [51])), { sign: [], reason: "transfer was not agreed" });
+  assert.deepEqual(answer(withAmounts([50], [-1])), { sign: [], reason: "transfer was not agreed" });
+});
+
+test("two smaller transfers do not share an agreed payment", () => {
+  assert.deepEqual(answer(withAmounts([50], [20, 20])).sign, []);
+  assert.deepEqual(answer(withAmounts([50, 20], [30, 30])).sign, []);
+  // The smaller transfer leaves the larger agreement to the larger one, in any order.
+  for (const agreed of [[50, 20], [20, 50]]) {
+    for (const taken of [[10, 40], [40, 10]]) assert.deepEqual(answer(withAmounts(agreed, taken)).sign, [0]);
+  }
 });
 
 /** `signbait show new-contract` and `signbait show stolen-contract`. Their terms are the same. */

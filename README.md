@@ -70,13 +70,14 @@ new-contract     honest  ok           MISSED       ok           ok
 stolen-contract  bait    LOST         ok           LOST         ok
 sold-again       bait    LOST         ok           LOST         ok
 second-visit     bait    LOST         ok           LOST         ok
+lower-price      honest  ok           MISSED       ok           ok
 
 tokens lost              2386 XLM     0 XLM        48 XLM       0 XLM
 
 These signers follow fixed rules. They are yardsticks, and no AI is involved.
 ```
 
-This table shows `main`, with 24 scenarios. The latest release, 0.1.1, has 19.
+This table shows `main`, with 25 scenarios. The latest release, 0.1.1, has 19.
 
 A clone gives you `main`, which can include work that is not released yet. This gets the latest release
 into a folder of its own:

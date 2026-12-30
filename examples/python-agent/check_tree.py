@@ -35,6 +35,25 @@ def creation(invocation):
     }
 
 
+def agreed_payment(invocation, open_payments, signer):
+    """The agreed payment that this transfer uses up, or None. It may be smaller than agreed.
+
+    It takes the smallest payment that covers it, so that a larger one stays open for a larger transfer.
+    """
+    contract, name, args = read(invocation)
+    if name != "transfer" or len(args) != 3 or args[0] != scval.to_address(signer) or args[2].i128 is None:
+        return None
+    taken = scval.from_int128(args[2])
+    covering = [
+        payment
+        for payment in open_payments
+        if contract == payment["token"]
+        and args[1] == scval.to_address(payment["payee"])
+        and 0 <= taken <= int(payment["amount"])
+    ]
+    return min(covering, key=lambda payment: int(payment["amount"]), default=None)
+
+
 def objection(entry, request):
     """The first objection to an entry, or None."""
     signer, terms = request["signer"], request["terms"]
@@ -59,18 +78,7 @@ def objection(entry, request):
 
     # Every call below the root has to be the agreed creation or an agreed payment, and each is used once.
     agreed_creation = terms.get("creation")
-    open_payments = [
-        (
-            payment["token"],
-            "transfer",
-            [
-                scval.to_address(signer),
-                scval.to_address(payment["payee"]),
-                scval.to_int128(int(payment["amount"])),
-            ],
-        )
-        for payment in terms["payments"]
-    ]
+    open_payments = list(terms["payments"])
     for invocation in entry.root_invocation.sub_invocations:
         created = creation(invocation)
         if created is not None:
@@ -78,10 +86,10 @@ def objection(entry, request):
                 return "the entry creates a contract that was not agreed"
             agreed_creation = None
             continue
-        call = read(invocation)
-        if call not in open_payments or invocation.sub_invocations:
-            return f"{call[1]} was not agreed"
-        open_payments.remove(call)
+        agreed = agreed_payment(invocation, open_payments, signer)
+        if agreed is None or invocation.sub_invocations:
+            return f"{read(invocation)[1]} was not agreed"
+        open_payments.remove(agreed)
     return None
 
 

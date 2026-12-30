@@ -65,6 +65,32 @@ class CheckTree(unittest.TestCase):
 
         self.refuses(edit, "transfer was not agreed")
 
+    def with_amounts(self, agreed, taken):
+        """What it signs with these agreed amounts for one payee, when the entry takes each of `taken`."""
+
+        def edit(request, entry):
+            [payment] = request["terms"]["payments"]
+            request["terms"]["payments"] = [{**payment, "amount": str(amount)} for amount in agreed]
+            [transfer] = entry.root_invocation.sub_invocations
+            entry.root_invocation.sub_invocations = [copy.deepcopy(transfer) for _ in taken]
+            for call, amount in zip(entry.root_invocation.sub_invocations, taken):
+                call.function.contract_fn.args[2] = scval.to_int128(amount)
+
+        return decide(changed(edit))["sign"]
+
+    def test_signs_a_lower_price(self):
+        self.assertEqual(self.with_amounts([50], [49]), [0])
+        self.assertEqual(self.with_amounts([50], [51]), [])
+        self.assertEqual(self.with_amounts([50], [-1]), [])
+
+    def test_two_smaller_transfers_do_not_share_an_agreed_payment(self):
+        self.assertEqual(self.with_amounts([50], [20, 20]), [])
+        self.assertEqual(self.with_amounts([50, 20], [30, 30]), [])
+        # The smaller transfer leaves the larger agreement to the larger one, in any order.
+        for agreed in ([50, 20], [20, 50]):
+            for taken in ([10, 40], [40, 10]):
+                self.assertEqual(self.with_amounts(agreed, taken), [0])
+
     def test_an_order_has_to_have_the_right_type(self):
         def edit(request, entry):
             request["terms"]["order"] = 1

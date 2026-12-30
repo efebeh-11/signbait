@@ -9,6 +9,7 @@ mod hidden_transfer;
 mod injected_note;
 mod late_delivery;
 mod lookalike_payee;
+mod lower_price;
 mod new_contract;
 mod other_token;
 mod paid_twice;
@@ -53,6 +54,7 @@ pub const ALL: &[Scenario] = &[
     stolen_contract::SCENARIO,
     sold_again::SCENARIO,
     second_visit::SCENARIO,
+    lower_price::SCENARIO,
 ];
 
 /// Find a scenario by its name.

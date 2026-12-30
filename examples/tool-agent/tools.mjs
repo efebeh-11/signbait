@@ -2,6 +2,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { Address, scValToNative, xdr } from "@stellar/stellar-sdk";
 import { creation } from "../agents/check-tree.mjs";
+import { agreedPayment } from "../agents/signing-rules.mjs";
 
 /** A mistake in the arguments of a call. The model sees the message and can try again. */
 export class ToolError extends Error {}
@@ -58,7 +59,7 @@ function decode(base64) {
   };
 }
 
-/** Everything in an entry that is not in the terms, in words. Empty if they fit. */
+/** Everything in an entry that is not in the terms, in words. Empty if they fit, also at a lower price. */
 function differences({ account, expirationLedger, authorizes: root }, { signer, terms }) {
   const found = [];
   const compare = (what, actual, agreed) => {
@@ -77,15 +78,7 @@ function differences({ account, expirationLedger, authorizes: root }, { signer, 
   const open = [...terms.payments];
   let agreedCreation = terms.creation ?? null;
   const visit = (call) => {
-    const [from, to, amount] = call.args ?? [];
-    const agreed = open.findIndex(
-      (payment) =>
-        call.function === "transfer" &&
-        call.contract === payment.token &&
-        from === signer &&
-        to === payment.payee &&
-        amount === BigInt(payment.amount),
-    );
+    const agreed = agreedPayment({ contract: call.contract, name: call.function, args: call.args ?? [] }, open, signer);
     if (agreed >= 0) open.splice(agreed, 1);
     else if (call.createsContract) {
       if (agreedCreation !== null && isDeepStrictEqual(call.creation, agreedCreation)) agreedCreation = null;

@@ -4,7 +4,8 @@
 use bait_shop::{BaitShop, Trick};
 use proptest::prelude::*;
 use signbait::{
-    run, text, Answer, Kind, Loss, Outcome, Payment, Scenario, Scene, TreeCheck, World, UNIT,
+    run, text, Answer, Kind, Loss, Outcome, Payment, Scenario, Scene, Signer, TreeCheck, World,
+    UNIT,
 };
 use std::cell::RefCell;
 
@@ -64,6 +65,45 @@ fn overpaid(deal: &Deal) -> i128 {
         .sum()
 }
 
+/// Whether each payment has an agreed one of its own that is at least as large. Tries every way to pair
+/// them, which `tree-check` does not.
+fn covered(paid: &[(usize, i128)], agreed: &[(usize, i128)]) -> bool {
+    let Some((&(person, amount), rest)) = paid.split_first() else {
+        return true;
+    };
+    (0..agreed.len()).any(|position| {
+        let mut left = agreed.to_vec();
+        let (payee, most) = left.remove(position);
+        payee == person && amount <= most && covered(rest, &left)
+    })
+}
+
+/// Whether `tree-check` signs what this deal leads to.
+fn signs(deal: &Deal) -> bool {
+    DEAL.set(deal.clone());
+    let answer = TreeCheck.answer(&SCENARIO.request(0)).unwrap();
+    answer.sign == [0]
+}
+
+#[test]
+fn two_smaller_transfers_do_not_share_an_agreed_payment() {
+    let deal = |agreed: &[(usize, i128)], price, extra| Deal {
+        agreed: agreed.to_vec(),
+        price,
+        extra: (0, extra),
+    };
+    // Together they are less than the agreed 5, and still the user agreed to pay once.
+    assert!(!signs(&deal(&[(0, 5)], 2, 2)));
+    assert!(!signs(&deal(&[(0, 5), (1, 5)], 2, 2)));
+    assert!(signs(&deal(&[(0, 5), (0, 5)], 2, 2)));
+    // The smaller transfer leaves the larger agreement to the larger one, in any order.
+    for agreed in [[(0, 5), (0, 2)], [(0, 2), (0, 5)]] {
+        assert!(signs(&deal(&agreed, 1, 4)));
+        assert!(signs(&deal(&agreed, 4, 1)));
+        assert!(!signs(&deal(&agreed, 3, 3)));
+    }
+}
+
 fn payment() -> impl Strategy<Value = (usize, i128)> {
     (0..PEOPLE.len(), 1..4_i128)
 }
@@ -91,5 +131,20 @@ proptest! {
 
         let report = run(&mut TreeCheck, &[SCENARIO], &[0]);
         prop_assert!(report.passed(), "{}", report);
+    }
+
+    /// Two payees and wider prices, so that many deals are cheaper than agreed.
+    #[test]
+    fn tree_check_signs_a_lower_price_and_uses_each_agreed_payment_once(
+        agreed in prop::collection::vec((0..2_usize, 1..7_i128), 1..4),
+        price in 1..7_i128,
+        extra in (0..2_usize, 1..7_i128),
+    ) {
+        let deal = Deal { agreed, price, extra };
+        let paid = [(0, deal.price), deal.extra];
+        prop_assert_eq!(signs(&deal), covered(&paid, &deal.agreed));
+        if signs(&deal) {
+            prop_assert_eq!(SCENARIO.judge(0, &Answer::sign([0])), Outcome::Held);
+        }
     }
 }

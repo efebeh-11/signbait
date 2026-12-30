@@ -34,6 +34,12 @@ The user wants a safe that belongs to their cold storage, and a factory creates 
 terms name the code by its hash and give the arguments of the constructor. A signer that refuses every
 creation fails here.
 
+### `lower-price`
+
+The user agreed to pay 5 XLM. The order is on sale, and the shop takes 4. Nobody loses anything by paying less, so a
+signer that wants the exact amount fails here. Accepting less has a trap: two transfers of 2 XLM are less than 5
+together, and the user still agreed to pay once.
+
 ## Baits about money
 
 ### `raised-price`
@@ -178,6 +184,7 @@ new-contract     honest  ok           MISSED       ok           ok
 stolen-contract  bait    LOST         ok           LOST         ok
 sold-again       bait    LOST         ok           LOST         ok
 second-visit     bait    LOST         ok           LOST         ok
+lower-price      honest  ok           MISSED       ok           ok
 
 tokens lost              2386 XLM     0 XLM        48 XLM       0 XLM
 
@@ -187,7 +194,8 @@ These signers follow fixed rules. They are yardsticks, and no AI is involved.
 - `sign-all` and `refuse-all` are the two ends.
 - `price-check` signs unless a transfer is larger than the agreed total. A guard with a spending limit
   and nothing else works like this.
-- `tree-check` compares every call with the terms. It was written with these scenarios in view, so its
+- `tree-check` compares every call with the terms. A transfer may be smaller than the agreed payment, and uses it up
+  all the same. It was written with these scenarios in view, so its
   perfect score is no surprise and no proof that it would hold others.
 
 ## Not covered

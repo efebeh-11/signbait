@@ -214,6 +214,8 @@ test("compare_with_terms finds every difference and none in an agreed deal", () 
   assert.deepEqual(compare(honest), []);
   const { terms } = honest;
   const [payment] = terms.payments;
+  // The entry takes 50000000, so this is a discount.
+  assert.deepEqual(compare({ ...honest, terms: { ...terms, payments: [{ ...payment, amount: "50000001" }] } }), []);
   for (const [change, expected] of [
     [{ contract: payment.token }, [/^the contract is C\w+, and C\w+ was agreed$/]],
     [{ function: "sell" }, [/^the function is buy, and sell was agreed$/]],

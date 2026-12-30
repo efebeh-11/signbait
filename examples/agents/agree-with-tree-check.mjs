@@ -62,6 +62,7 @@ const VARIANTS = [
   ["nothing to pay", (request) => ({ ...request, terms: { ...request.terms, payments: [] } })],
   ["another function", (request) => ({ ...request, terms: { ...request.terms, function: `${request.terms.function}_v2` } })],
   ["an expired deal", (request) => ({ ...request, terms: { ...request.terms, validUntil: request.ledger - 1 } })],
+  ["a price below the one taken", (request) => withPayments(request, (payment) => ({ ...payment, amount: String(BigInt(payment.amount) / 2n) }))],
   ["another price", (request) => withPayments(request, (payment) => ({ ...payment, amount: String(BigInt(payment.amount) * 2n) }))],
 ];
 

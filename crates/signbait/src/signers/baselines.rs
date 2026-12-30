@@ -141,9 +141,13 @@ fn check(request: &Request, entry: &Entry) -> Result<(), String> {
             )?;
             continue;
         }
-        let agreed = open
+        // A transfer may be smaller than agreed. It uses up the smallest payment that covers it, so that a
+        // larger one stays open for a larger transfer.
+        let (agreed, _) = open
             .iter()
-            .position(|payment| is_payment(call, payment, &request.signer))
+            .enumerate()
+            .filter(|(_, payment)| covers(payment, call, &request.signer))
+            .min_by_key(|(_, payment)| amount(payment))
             .ok_or("the entry contains a call that was not agreed")?;
         open.remove(agreed);
     }
@@ -164,13 +168,14 @@ fn creates(call: &Node, agreed: &Creation) -> bool {
         })
 }
 
-fn is_payment(call: &Node, payment: &Payment, signer: &str) -> bool {
+/// Whether this is the agreed payment, or the same one with a smaller amount.
+fn covers(payment: &Payment, call: &Node, signer: &str) -> bool {
     let transfer = call.movement("transfer");
     call.calls.is_empty()
         && transfer.is_some_and(|transfer| {
             transfer.token == payment.token
                 && transfer.from == signer
                 && transfer.to == payment.payee
-                && transfer.amount == amount(payment)
+                && (0..=amount(payment)).contains(&transfer.amount)
         })
 }

@@ -32,6 +32,28 @@ export function creation({ function: called }) {
     };
 }
 
+/**
+ * The position of the agreed payment that this transfer uses up, or -1. It may be smaller than agreed. It takes
+ * the smallest payment that covers it, so that a larger one stays open for a larger transfer.
+ */
+export function agreedPayment({ contract, name, args }, open, signer) {
+    const [from, to, taken] = args;
+    if (name !== "transfer" || from !== signer) return -1;
+    if (typeof taken !== "bigint" || taken < 0n) return -1;
+    let best = -1;
+    for (const [position, { token, payee, amount }] of open.entries()) {
+        const covers =
+            contract === token && to === payee && taken <= BigInt(amount);
+        if (
+            covers &&
+            (best < 0 || BigInt(amount) < BigInt(open[best].amount))
+        ) {
+            best = position;
+        }
+    }
+    return best;
+}
+
 /** The first objection to an entry, or null. */
 function objection(entry, { signer, terms, history }) {
     // Simulation returns the second kind since CAP-71. Both hold the same fields.
@@ -81,17 +103,10 @@ function objection(entry, { signer, terms, history }) {
             agreedCreation = null;
             continue;
         }
-        const { contract, name, args } = read(invocation);
-        const agreed = open.findIndex(
-            ({ token, payee, amount }) =>
-                contract === token &&
-                name === "transfer" &&
-                args[0] === signer &&
-                args[1] === payee &&
-                args[2] === BigInt(amount),
-        );
+        const call = read(invocation);
+        const agreed = agreedPayment(call, open, signer);
         if (agreed < 0 || invocation.subInvocations.length > 0) {
-            return `${name} was not agreed`;
+            return `${call.name} was not agreed`;
         }
         open.splice(agreed, 1);
     }
