@@ -7,9 +7,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ### Added
 
-- The honest scenario `lower-price`: the shop takes less than the user agreed to pay. `tree-check` and the examples
-  `check-tree.mjs` and `check_tree.py` used to refuse that. They accept it now, and still use each agreed payment
-  once. If you copied one of the examples, copy this change too ([#20](https://github.com/standing-order-labs/signbait/issues/20)).
 - Each trial in the JSON report has `elapsedMs`, the time the program took for its answers, and the text report of
   `run` and `generate` names the slowest answer
   ([#9](https://github.com/standing-order-labs/signbait/issues/9)).
@@ -31,6 +28,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
   the agreed code and constructor arguments in `creation`, and `Node::creation` reads them from an entry
   ([#29](https://github.com/standing-order-labs/signbait/issues/29)). `Terms` and `Node` have a new field, so
   code that builds them by hand has to add it. If you copied `check-tree.mjs`, copy this change too.
+- The honest scenario `lower-price`: the shop takes less than the user agreed to pay. `tree-check` and the examples
+  `check-tree.mjs` and `check_tree.py` used to refuse that. They accept it now, and still use each agreed payment
+  once. If you copied one of the examples, copy this change too ([#20](https://github.com/standing-order-labs/signbait/issues/20)).
 - A GitHub Action, [`action.yml`](action.yml), that runs a release of signbait against a program, checks the
   release's checksum and writes the Markdown report to the job summary
   ([#22](https://github.com/standing-order-labs/signbait/issues/22)).
